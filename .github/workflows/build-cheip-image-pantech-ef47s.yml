@@ -148,10 +148,23 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           if [ -d "$HOME/ef47s-kpkg" ] && ls "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk >/dev/null 2>&1; then
-            echo "Restoring cached kernel APK..."
+            echo "Restoring and re-signing cached kernel APK..."
             sudo mkdir -p "$WORK/packages/edge/armv7"
-            sudo cp "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk "$WORK/packages/edge/armv7/"
-            pmbootstrap index
+            for apk in "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk; do
+              base=$(basename "$apk")
+              # Strip old throwaway .SIGN.RSA.* gzip stream (first gzip member) before re-signing
+              python3 - "$apk" "/tmp/$base" <<'PY'
+          import sys, zlib
+          data = open(sys.argv[1], "rb").read()
+          d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+          d.decompress(data)
+          open(sys.argv[2], "wb").write(d.unused_data)
+          PY
+              sudo cp "/tmp/$base" "$WORK/packages/edge/armv7/$base"
+            done
+            sudo chown -R 12345:12345 "$WORK/packages/edge/armv7"
+            pmbootstrap chroot -- su pmos -c 'HOME=/home/pmos abuild-sign /mnt/pmbootstrap/packages/edge/armv7/linux-postmarketos-qcom-apq8064-*.apk'
+            pmbootstrap index || { tail -n 100 "$WORK/log.txt"; exit 1; }
           else
             pmbootstrap -y build --force --arch armv7 linux-postmarketos-qcom-apq8064 || { tail -n 150 "$WORK/log.txt"; exit 1; }
             mkdir -p "$HOME/ef47s-kpkg"
