@@ -28,12 +28,13 @@ jobs:
           BASE_APK="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7"
           curl -fsSL "${BASE_APK}/APKINDEX.tar.gz" -o APKINDEX.tar.gz
           tar -xzf APKINDEX.tar.gz APKINDEX
-          for pkg in zlib skalibs utmps-libs dropbear; do
+          for pkg in zlib skalibs-libs utmps-libs dropbear; do
             VER=$(awk -v p="$pkg" '$0=="P:"p{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
             echo "Extracting ${pkg}-${VER}.apk..."
             curl -fsSL "${BASE_APK}/${pkg}-${VER}.apk" -o "${pkg}.apk"
             tar -xzf "${pkg}.apk" -C initramfs --warning=no-unknown-keyword 2>/dev/null || tar -xzf "${pkg}.apk" -C initramfs
           done
+          ls -la initramfs/usr/lib/libskarnet* initramfs/usr/lib/libutmps* initramfs/usr/lib/libz* initramfs/usr/sbin/dropbear
           rm -f initramfs/.PKGINFO initramfs/.SIGN.* initramfs/.pre-* initramfs/.post-*
 
           mkdir -p initramfs/etc/dropbear initramfs/root/.ssh initramfs/tmp/www initramfs/dev/pts
