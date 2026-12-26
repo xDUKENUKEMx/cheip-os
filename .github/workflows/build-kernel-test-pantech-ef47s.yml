@@ -18,8 +18,17 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q \
-            clang lld llvm bc bison flex libssl-dev libelf-dev \
+            clang lld llvm ccache bc bison flex libssl-dev libelf-dev \
             device-tree-compiler cpio gzip python3 curl tar xz-utils
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ef47s-kbuild-ccache-${{ hashFiles('devices/pantech-ef47s/kernel/fragment-ef47s.config') }}-${{ github.run_id }}
+          restore-keys: |
+            ef47s-kbuild-ccache-${{ hashFiles('devices/pantech-ef47s/kernel/fragment-ef47s.config') }}-
+            ef47s-kbuild-ccache-
 
       - name: Fetch apq8064-mainline kernel (s4_staging) and apply pantech-ef47s DTS
         run: |
@@ -34,12 +43,17 @@ jobs:
           done
 
       - name: Configure and compile zImage + qcom-msm8960-pantech-ef47s.dtb
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 1G
+          CCACHE_COMPRESS: 1
         run: |
           cd linux-src
           cp ../devices/samsung-jflte/kernel/config-postmarketos-qcom-apq8064.armv7 .config
           ./scripts/kconfig/merge_config.sh -m .config ../devices/pantech-ef47s/kernel/fragment-ef47s.config
           make ARCH=arm LLVM=1 olddefconfig
-          make ARCH=arm LLVM=1 -j"$(nproc)" zImage qcom/qcom-msm8960-pantech-ef47s.dtb
+          make ARCH=arm LLVM=1 CC="ccache clang" -j"$(nproc)" zImage qcom/qcom-msm8960-pantech-ef47s.dtb
+          ccache -s
           ls -lh arch/arm/boot/zImage arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dtb
 
       - name: Build Alpine armv7 RAM bring-up initramfs (USB RNDIS + Dropbear SSH)

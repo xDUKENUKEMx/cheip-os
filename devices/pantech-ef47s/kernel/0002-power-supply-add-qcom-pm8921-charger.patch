@@ -13,8 +13,8 @@ Signed-off-by: Cheip OS Port <port@cheip.local>
 ---
  drivers/power/supply/Kconfig               |  10 +
  drivers/power/supply/Makefile              |   1 +
- drivers/power/supply/qcom_pm8921_charger.c | 594 +++++++++++++++++++++
- 3 files changed, 605 insertions(+)
+ drivers/power/supply/qcom_pm8921_charger.c | 595 +++++++++++++++++++++
+ 3 files changed, 606 insertions(+)
  create mode 100644 drivers/power/supply/qcom_pm8921_charger.c
 
 diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
@@ -50,7 +50,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/drivers/power/supply/qcom_pm8921_charger.c
-@@ -0,0 +1,594 @@
+@@ -0,0 +1,595 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Qualcomm PM8921 SSBI Battery Charger driver
@@ -65,6 +65,7 @@ index 0000000..1111111
 +#include <linux/of.h>
 +#include <linux/platform_device.h>
 +#include <linux/power_supply.h>
++#include <linux/property.h>
 +#include <linux/regmap.h>
 +
 +/* PM8921 SSBI charger registers */
@@ -611,7 +612,7 @@ index 0000000..1111111
 +		return dev_err_probe(dev, ret, "Failed to initialize PM8921 charger\n");
 +
 +	psy_cfg.drv_data = chg;
-+	psy_cfg.of_node = dev->of_node;
++	psy_cfg.fwnode = dev_fwnode(dev);
 +
 +	chg->usb_psy = devm_power_supply_register(dev, &pm8921_usb_desc, &psy_cfg);
 +	if (IS_ERR(chg->usb_psy))
