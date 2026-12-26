@@ -12,10 +12,10 @@ index 6f89ba4..2c98b79 100644
  	qcom-msm8974-lge-nexus5-hammerhead.dtb \
 diff --git a/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
 new file mode 100644
-index 0000000..35dc2a7
+index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,389 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -42,6 +42,37 @@ index 0000000..35dc2a7
 +
 +	chosen {
 +		stdout-path = "serial0:115200n8";
++	};
++
++	reserved-memory {
++		/* Carved-out modem/Q6/TrustZone holes from stock EF47S /proc/iomem.
++		 * Leaves 0x89000000-0x892fffff free for lk2nd cont-splash and
++		 * 0x9fd80000-0x9fdfffff free for lk2nd ramoops.
++		 */
++		reserved-low@88b00000 {
++			reg = <0x88b00000 0x00500000>;
++			no-map;
++		};
++
++		reserved-mid1@89300000 {
++			reg = <0x89300000 0x05d00000>;
++			no-map;
++		};
++
++		reserved-mid2@8f700000 {
++			reg = <0x8f700000 0x00900000>;
++			no-map;
++		};
++
++		reserved-modem@9fe00000 {
++			reg = <0x9fe00000 0x03b00000>;
++			no-map;
++		};
++
++		reserved-tz@bf200000 {
++			reg = <0xbf200000 0x00e00000>;
++			no-map;
++		};
 +	};
 +};
 +
