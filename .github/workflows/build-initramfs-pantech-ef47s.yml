@@ -28,7 +28,7 @@ jobs:
           BASE_APK="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7"
           curl -fsSL "${BASE_APK}/APKINDEX.tar.gz" -o APKINDEX.tar.gz
           tar -xzf APKINDEX.tar.gz APKINDEX
-          for pkg in zlib dropbear; do
+          for pkg in zlib skalibs utmps-libs dropbear; do
             VER=$(awk -v p="$pkg" '$0=="P:"p{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
             echo "Extracting ${pkg}-${VER}.apk..."
             curl -fsSL "${BASE_APK}/${pkg}-${VER}.apk" -o "${pkg}.apk"
