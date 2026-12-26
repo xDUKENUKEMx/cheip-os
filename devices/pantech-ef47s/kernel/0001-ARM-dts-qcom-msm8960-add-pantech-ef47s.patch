@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,722 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -94,12 +94,13 @@ index 0000000..3b27b26
 +		#power-domain-cells = <0>;
 +		qcom,mmcc = <&mmcc>;
 +		resets = <&mmcc GFX3D_RESET>,
-+			 <&mmcc GFX3D_AHB_RESET>,
-+			 <&mmcc GFX3D_AXI_RESET>;
++			 <&mmcc GFX3D_AHB_RESET>;
 +		clock-names = "core", "iface", "mem";
 +		clocks = <&mmcc GFX3D_CLK>,
 +			 <&mmcc GFX3D_AHB_CLK>,
 +			 <&mmcc GFX3D_AXI_CLK>;
++		assigned-clocks = <&mmcc GFX3D_CLK>;
++		assigned-clock-rates = <27000000>;
 +		status = "okay";
 +	};
 +};
