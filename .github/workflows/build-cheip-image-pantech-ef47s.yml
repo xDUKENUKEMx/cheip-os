@@ -148,25 +148,38 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           if [ -d "$HOME/ef47s-kpkg" ] && ls "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk >/dev/null 2>&1; then
-            echo "Restoring and re-signing cached kernel APK..."
+            echo "Restoring and re-signing cached kernel APK (control stream only)..."
             sudo mkdir -p "$WORK/packages/edge/armv7"
             for apk in "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk; do
               base=$(basename "$apk")
-              # Strip old throwaway .SIGN.RSA.* gzip stream (first gzip member) before re-signing
-              python3 - "$apk" "/tmp/$base" <<'PY'
+              # Split [old_sig][control][data] into .control and .data
+              python3 - "$apk" "/tmp/$base.control" "/tmp/$base.data" <<'PY'
           import sys, zlib
-          data = open(sys.argv[1], "rb").read()
-          d = zlib.decompressobj(16 + zlib.MAX_WBITS)
-          d.decompress(data)
-          open(sys.argv[2], "wb").write(d.unused_data)
+          raw = open(sys.argv[1], "rb").read()
+          d1 = zlib.decompressobj(16 + zlib.MAX_WBITS)
+          d1.decompress(raw)
+          rest = d1.unused_data
+          d2 = zlib.decompressobj(16 + zlib.MAX_WBITS)
+          d2.decompress(rest)
+          data_part = d2.unused_data
+          ctrl_part = rest[:len(rest) - len(data_part)]
+          open(sys.argv[2], "wb").write(ctrl_part)
+          open(sys.argv[3], "wb").write(data_part)
           PY
-              sudo cp "/tmp/$base" "$WORK/packages/edge/armv7/$base"
+              sudo cp "/tmp/$base.control" "$WORK/packages/edge/armv7/$base.control"
+              sudo cp "/tmp/$base.data" "$WORK/packages/edge/armv7/$base.data"
             done
             sudo chown -R 12345:12345 "$WORK/packages/edge/armv7"
             pmbootstrap chroot -- apk add -q abuild apk-tools
             pmbootstrap chroot --user -- sh -ec '
               cd /mnt/pmbootstrap/packages/edge/armv7
-              abuild-sign -k /home/pmos/.abuild/cheip-os.rsa linux-postmarketos-qcom-apq8064-*.apk
+              for c in linux-postmarketos-qcom-apq8064-*.apk.control; do
+                n="${c%.control}"
+                abuild-sign -k /home/pmos/.abuild/cheip-os.rsa "$c"
+                cat "$c" "$n.data" > "$n"
+                rm -f "$c" "$n.data"
+                apk verify "$n"
+              done
               apk -q index --output APKINDEX.tar.gz_ --rewrite-arch armv7 *.apk
               abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz_
               mv APKINDEX.tar.gz_ APKINDEX.tar.gz
