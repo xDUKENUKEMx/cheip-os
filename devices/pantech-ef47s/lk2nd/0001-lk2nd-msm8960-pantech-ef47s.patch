@@ -1,8 +1,8 @@
 diff --git a/lk2nd/device/dts/msm8960/bundle.dts b/lk2nd/device/dts/msm8960/bundle.dts
-index 1111111..2222222 100644
+index 4544675..7426c24 100644
 --- a/lk2nd/device/dts/msm8960/bundle.dts
 +++ b/lk2nd/device/dts/msm8960/bundle.dts
-@@ -264,4 +264,25 @@
+@@ -251,4 +251,24 @@
  		lk2nd,dtb-files = "msm8960-sony-huashan";
  		lk2nd,match-bootloader = "s1";
  	};
@@ -28,10 +28,10 @@ index 1111111..2222222 100644
 +	};
  };
 diff --git a/lk2nd/device/menu/menu.c b/lk2nd/device/menu/menu.c
-index 1111111..2222222 100644
+index 28ab377..18b1066 100644
 --- a/lk2nd/device/menu/menu.c
 +++ b/lk2nd/device/menu/menu.c
-@@ -94,6 +94,11 @@ static uint16_t wait_key(void)
+@@ -99,6 +99,11 @@ static uint16_t wait_key(void)
  	while (!(keycode = lk2nd_boot_pressed_key()))
  		thread_sleep(1);
  
@@ -43,7 +43,7 @@ index 1111111..2222222 100644
  	press_start = current_time();
  
  	while (lk2nd_keys_pressed(keycode)) {
-@@ -104,7 +109,7 @@ static uint16_t wait_key(void)
+@@ -109,7 +114,7 @@ static uint16_t wait_key(void)
  			return KEY_POWER;
  	}
  
@@ -53,10 +53,10 @@ index 1111111..2222222 100644
  
  	/* A small debounce delay */
 diff --git a/lk2nd/project/base.mk b/lk2nd/project/base.mk
-index 1111111..2222222 100644
+index 1e3eaf1..8433e08 100644
 --- a/lk2nd/project/base.mk
 +++ b/lk2nd/project/base.mk
-@@ -78,3 +78,7 @@ include $(if $(filter msm8660 msm8960, $(TARGET)), lk2nd/project/msm8x60-late.mk
+@@ -80,3 +80,7 @@ include $(if $(filter msm8660 msm8960, $(TARGET)), lk2nd/project/msm8x60-late.mk
  ifeq ($(EMMC_BOOT), 1)
  MODULES += lk2nd/boot
  endif
@@ -65,10 +65,10 @@ index 1111111..2222222 100644
 +DEFINES += CHEIP_FASTBOOT_WINDOW=$(CHEIP_FASTBOOT_WINDOW)
 +endif
 diff --git a/target/msm8960/init.c b/target/msm8960/init.c
-index 1111111..2222222 100644
+index 9df721e..3ca6629 100644
 --- a/target/msm8960/init.c
 +++ b/target/msm8960/init.c
-@@ -141,6 +141,23 @@ void target_init(void)
+@@ -143,6 +143,24 @@ void target_init(void)
  	default:
  		dprintf(CRITICAL,"Keyboard is not supported for platform: %d\n",platform_id);
  	};
