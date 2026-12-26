@@ -1,0 +1,216 @@
+name: Build Stage 1 Kernel Test (Pantech IM-A830S / pantech-ef47s)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-kernel-test-pantech-ef47s.yml"
+      - "devices/pantech-ef47s/kernel/**"
+
+jobs:
+  build-kernel-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q \
+            clang lld llvm bc bison flex libssl-dev libelf-dev \
+            device-tree-compiler cpio gzip python3 curl tar xz-utils
+
+      - name: Fetch apq8064-mainline kernel (s4_staging) and apply pantech-ef47s DTS
+        run: |
+          COMMIT="3faa6e7228a2cece06236a16a1999141c1df809a"
+          curl -fsSL "https://github.com/apq8064-mainline/linux/archive/${COMMIT}.tar.gz" -o linux.tar.gz
+          tar -xzf linux.tar.gz
+          mv "linux-${COMMIT}" linux-src
+          git -C linux-src init -q
+          git -C linux-src apply "$PWD/devices/pantech-ef47s/kernel/0001-ARM-dts-qcom-msm8960-add-pantech-ef47s.patch"
+
+      - name: Configure and compile zImage + qcom-msm8960-pantech-ef47s.dtb
+        run: |
+          cd linux-src
+          cp ../devices/samsung-jflte/kernel/config-postmarketos-qcom-apq8064.armv7 .config
+          ./scripts/kconfig/merge_config.sh -m .config ../devices/pantech-ef47s/kernel/fragment-ef47s.config
+          make ARCH=arm LLVM=1 olddefconfig
+          make ARCH=arm LLVM=1 -j"$(nproc)" zImage qcom/qcom-msm8960-pantech-ef47s.dtb
+          ls -lh arch/arm/boot/zImage arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dtb
+
+      - name: Build minimal Alpine armv7 RAM bring-up initramfs (screen + USB RNDIS)
+        run: |
+          mkdir -p initramfs/{bin,sbin,etc,proc,sys,dev,tmp,tmp/www,usr/bin,usr/sbin}
+
+          # Fetch static ARMv7 BusyBox from Alpine latest-stable
+          INDEX_URL="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/APKINDEX.tar.gz"
+          curl -fsSL "$INDEX_URL" -o APKINDEX.tar.gz
+          tar -xzf APKINDEX.tar.gz APKINDEX
+          BB_VER=$(awk '/^P:busybox-static$/{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
+          echo "Downloading busybox-static-${BB_VER}.apk (armv7)..."
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/busybox-static-${BB_VER}.apk" -o bb.apk
+          tar -xzf bb.apk -C initramfs bin/busybox.static 2>/dev/null || tar -xzf bb.apk -C initramfs
+          mv initramfs/bin/busybox.static initramfs/bin/busybox
+          chmod 755 initramfs/bin/busybox
+          for cmd in sh ash mount umount mkdir mknod ls cat cp rm ln ps sleep dmesg uname ip ifconfig udhcpd telnetd httpd grep awk sed head tail poweroff reboot sync clear; do
+            ln -sf busybox "initramfs/bin/$cmd"
+          done
+
+          cat > initramfs/etc/udhcpd.conf <<'EOF'
+          start 172.16.42.2
+          end 172.16.42.10
+          interface usb0
+          opt subnet 255.255.255.0
+          opt router 172.16.42.1
+          lease_file /tmp/udhcpd.leases
+          EOF
+
+          cat > initramfs/init <<'EOF'
+          #!/bin/sh
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          mount -t proc proc /proc
+          mount -t sysfs sysfs /sys
+          mount -t devtmpfs devtmpfs /dev
+          mount -t configfs none /sys/kernel/config 2>/dev/null || true
+
+          [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
+          clear
+          echo "=========================================="
+          echo " Cheip OS Bring-Up (Stage 1 RAM Test)"
+          echo " Sky Vega Racer 2 (pantech-ef47s)"
+          echo "=========================================="
+          echo "Kernel: $(uname -a)"
+          echo ""
+
+          # Bring up USB RNDIS gadget via configfs with MS OS descriptors for Windows
+          UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+          echo "USB UDC: ${UDC:-NONE}"
+          if [ -n "$UDC" ]; then
+            G=/sys/kernel/config/usb_gadget/g1
+            mkdir -p "$G"
+            echo 0x18d1 > "$G/idVendor"
+            echo 0xd001 > "$G/idProduct"
+            echo 0x0200 > "$G/bcdUSB"
+            echo 0x0100 > "$G/bcdDevice"
+            mkdir -p "$G/strings/0x409"
+            echo "ef47s-001" > "$G/strings/0x409/serialnumber"
+            echo "Pantech" > "$G/strings/0x409/manufacturer"
+            echo "Sky Vega Racer 2 (Cheip OS)" > "$G/strings/0x409/product"
+
+            mkdir -p "$G/configs/c.1/strings/0x409"
+            echo "RNDIS" > "$G/configs/c.1/strings/0x409/configuration"
+            echo 250 > "$G/configs/c.1/MaxPower"
+
+            mkdir -p "$G/functions/rndis.usb0"
+            echo "RNDIS" > "$G/functions/rndis.usb0/os_desc/interface.rndis/compatible_id"
+            echo "5162001" > "$G/functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id"
+            ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/"
+
+            echo 1 > "$G/os_desc/use"
+            echo 0xcd > "$G/os_desc/b_vendor_code"
+            echo "MSFT100" > "$G/os_desc/qw_sign"
+            ln -s "$G/configs/c.1" "$G/os_desc/"
+
+            echo "$UDC" > "$G/UDC"
+            sleep 1
+            ip link set usb0 up 2>/dev/null || ifconfig usb0 up 2>/dev/null || true
+            ip addr add 172.16.42.1/24 dev usb0 2>/dev/null || ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up 2>/dev/null || true
+            touch /tmp/udhcpd.leases
+            udhcpd /etc/udhcpd.conf &
+            telnetd -l /bin/sh -b 172.16.42.1:23 &
+            dmesg > /tmp/www/dmesg.txt
+            httpd -p 172.16.42.1:80 -h /tmp/www &
+            echo "USB network: 172.16.42.1 (RNDIS)"
+            echo "Log URL:     http://172.16.42.1/dmesg.txt"
+            echo "Shell:       telnet 172.16.42.1 23"
+          fi
+
+          echo ""
+          echo "Storage (/dev/mmcblk*):"
+          ls /dev/mmcblk* 2>/dev/null | head -n 8
+          echo ""
+          echo "Input devices:"
+          grep "^N:" /proc/bus/input/devices 2>/dev/null | head -n 6
+          echo ""
+          echo "USB interface:"
+          ip addr show usb0 2>/dev/null || ifconfig usb0 2>/dev/null || echo "(no usb0)"
+
+          # Periodically refresh dmesg.txt for HTTP download
+          (
+            while true; do
+              dmesg > /tmp/www/dmesg.txt
+              sleep 3
+            done
+          ) &
+
+          while true; do
+            /bin/sh
+            sleep 1
+          done
+          EOF
+          chmod 755 initramfs/init
+
+          (cd initramfs && find . | cpio -H newc -o | gzip -9) > initramfs.cpio.gz
+          ls -lh initramfs.cpio.gz
+
+      - name: Pack Android boot-ef47s-test.img (zImage + appended DTB + initramfs)
+        run: |
+          mkdir -p out
+          cp linux-src/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dtb out/
+          cat linux-src/arch/arm/boot/zImage out/qcom-msm8960-pantech-ef47s.dtb > zImage-dtb
+
+          python3 - <<'PY'
+          import struct, hashlib
+
+          kernel = open("zImage-dtb", "rb").read()
+          ramdisk = open("initramfs.cpio.gz", "rb").read()
+          page_size = 2048
+          base = 0x80200000
+          kernel_addr = base + 0x00008000
+          ramdisk_addr = base + 0x02000000
+          second_addr = base + 0x00f00000
+          tags_addr = base + 0x00000100
+          cmdline = b"console=tty0 console=ttyHSL0,115200n8 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused"
+
+          sha = hashlib.sha1()
+          sha.update(kernel); sha.update(struct.pack("<I", len(kernel)))
+          sha.update(ramdisk); sha.update(struct.pack("<I", len(ramdisk)))
+          sha.update(b""); sha.update(struct.pack("<I", 0))
+          digest = sha.digest().ljust(32, b"\x00")
+
+          hdr = struct.pack(
+              "<8sIIIIIIIIII16s512s32s1024s",
+              b"ANDROID!",
+              len(kernel), kernel_addr,
+              len(ramdisk), ramdisk_addr,
+              0, second_addr,
+              tags_addr, page_size,
+              0, 0,
+              b"ef47s-test".ljust(16, b"\x00"),
+              cmdline.ljust(512, b"\x00"),
+              digest,
+              b"\x00" * 1024,
+          )
+          def pad(data):
+              rem = len(data) % page_size
+              return data if rem == 0 else data + b"\x00" * (page_size - rem)
+
+          with open("out/boot-ef47s-test.img", "wb") as f:
+              f.write(pad(hdr))
+              f.write(pad(kernel))
+              f.write(pad(ramdisk))
+          PY
+
+          (cd out && sha256sum boot-ef47s-test.img qcom-msm8960-pantech-ef47s.dtb > SHA256SUMS.txt)
+          ls -lh out/
+
+      - name: Upload kernel test image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-test-pantech-ef47s
+          path: |
+            out/boot-ef47s-test.img
+            out/qcom-msm8960-pantech-ef47s.dtb
+            out/SHA256SUMS.txt
+          if-no-files-found: error
