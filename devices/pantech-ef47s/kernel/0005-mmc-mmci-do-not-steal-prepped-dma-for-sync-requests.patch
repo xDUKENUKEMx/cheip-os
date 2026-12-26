@@ -23,7 +23,7 @@ diff --git a/drivers/mmc/host/mmci.c b/drivers/mmc/host/mmci.c
 index 1111111..2222222 100644
 --- a/drivers/mmc/host/mmci.c
 +++ b/drivers/mmc/host/mmci.c
-@@ -1155,7 +1155,12 @@ void mmci_dmae_get_next_data(struct mmci_host *host, struct mmc_data *data)
+@@ -1155,7 +1155,11 @@ void mmci_dmae_get_next_data(struct mmci_host *host, struct mmc_data *data)
  	if (!host->use_dma)
  		return;
  
