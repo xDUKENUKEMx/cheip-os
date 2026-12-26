@@ -67,12 +67,13 @@ jobs:
           curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/armv7/${MINI_FILE}" -o minirootfs.tar.gz
           tar -xzf minirootfs.tar.gz -C initramfs
 
-          # 2. Fetch Dropbear SSH + dependencies for armv7
+          # 2. Fetch Dropbear SSH + iw + dependencies for armv7
           BASE_APK="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7"
           curl -fsSL "${BASE_APK}/APKINDEX.tar.gz" -o APKINDEX.tar.gz
           tar -xzf APKINDEX.tar.gz APKINDEX
-          for pkg in zlib skalibs-libs utmps-libs dropbear; do
+          for pkg in zlib skalibs-libs utmps-libs dropbear libnl3 libnl-tiny iw; do
             VER=$(awk -v p="$pkg" '$0=="P:"p{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
+            [ -n "$VER" ] || continue
             echo "Extracting ${pkg}-${VER}.apk..."
             curl -fsSL "${BASE_APK}/${pkg}-${VER}.apk" -o "${pkg}.apk"
             tar -xzf "${pkg}.apk" -C initramfs --warning=no-unknown-keyword 2>/dev/null || tar -xzf "${pkg}.apk" -C initramfs
@@ -110,6 +111,20 @@ jobs:
 
           # Fix root ownership from CI runner UID so Dropbear accepts pubkey auth
           chown -R 0:0 /root /etc/dropbear 2>/dev/null || true
+
+          # Mount stock modem & system partitions READ-ONLY to expose on-device firmware (no blobs in git)
+          mkdir -p /mnt/modem /mnt/system /lib/firmware/wlan/prima
+          mount -o ro /dev/mmcblk0p1 /mnt/modem 2>/dev/null || true
+          mount -o ro /dev/mmcblk0p13 /mnt/system 2>/dev/null || true
+          for f in /mnt/modem/image/wcnss.*; do
+            [ -e "$f" ] && ln -sf "$f" "/lib/firmware/$(basename "$f")"
+          done
+          if [ -e /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ]; then
+            ln -sf /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin /lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
+          fi
+          for r in /sys/class/remoteproc/remoteproc*; do
+            [ -f "$r/state" ] && [ "$(cat "$r/state" 2>/dev/null)" = "offline" ] && echo start > "$r/state" 2>/dev/null &
+          done
 
           echo 3 > /proc/sys/kernel/printk 2>/dev/null || true
           [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
