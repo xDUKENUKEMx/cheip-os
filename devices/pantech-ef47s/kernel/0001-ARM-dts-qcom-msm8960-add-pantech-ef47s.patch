@@ -15,13 +15,14 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,482 @@
+@@ -0,0 +1,662 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
 + * Stage 1 bring-up: CPU, RAM (via lk2nd ATAGS), PM8921 regulators & keypad,
 + * eMMC (SDCC1), GSBI5 UART, simple-framebuffer (via lk2nd), USB peripheral.
 + */
++#include <dt-bindings/clock/qcom,mmcc-msm8960.h>
 +#include <dt-bindings/gpio/gpio.h>
 +#include <dt-bindings/input/input.h>
 +#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
@@ -157,6 +158,15 @@ index 0000000..3b27b26
 +			power-source = <PM8921_GPIO_S4>;
 +			qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
 +		};
++	};
++
++	lcd_default_state: lcd-default-state {
++		pins = "gpio15", "gpio16", "gpio43";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		bias-disable;
++		drive-push-pull;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 +	};
 +};
 +
@@ -497,5 +507,175 @@ index 0000000..3b27b26
 +&usb1 {
 +	dr_mode = "peripheral";
 +	status = "okay";
++};
++
++&soc {
++	mmcc: clock-controller@4000000 {
++		clocks = <&pxo_board>,
++			 <&gcc PLL3>,
++			 <&gcc PLL8_VOTE>,
++			 <&dsi0_phy 1>,
++			 <&dsi0_phy 0>,
++			 <0>,
++			 <0>,
++			 <0>;
++	};
++
++	mmss_sfpb: syscon@5700000 {
++		compatible = "qcom,apq8064-mmss-sfpb", "syscon";
++		reg = <0x05700000 0x70>;
++	};
++
++	mdp_port0: iommu@7500000 {
++		compatible = "qcom,apq8064-iommu";
++		#iommu-cells = <1>;
++		clock-names = "smmu_pclk", "iommu_clk";
++		clocks = <&mmcc SMMU_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>;
++		reg = <0x07500000 0x100000>;
++		interrupts = <GIC_SPI 63 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>;
++		qcom,ncb = <2>;
++	};
++
++	mdp_port1: iommu@7600000 {
++		compatible = "qcom,apq8064-iommu";
++		#iommu-cells = <1>;
++		clock-names = "smmu_pclk", "iommu_clk";
++		clocks = <&mmcc SMMU_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>;
++		reg = <0x07600000 0x100000>;
++		interrupts = <GIC_SPI 61 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 62 IRQ_TYPE_LEVEL_HIGH>;
++		qcom,ncb = <2>;
++	};
++
++	dsi0_phy: phy@4700200 {
++		compatible = "qcom,dsi-phy-28nm-8960";
++		#clock-cells = <1>;
++		#phy-cells = <0>;
++		reg = <0x04700200 0x100>,
++		      <0x04700300 0x200>,
++		      <0x04700500 0x5c>;
++		reg-names = "dsi_pll", "dsi_phy", "dsi_phy_regulator";
++		clock-names = "iface", "ref";
++		clocks = <&mmcc DSI_M_AHB_CLK>,
++			 <&pxo_board>;
++		vddio-supply = <&pm8921_lvs7>;
++		status = "okay";
++	};
++
++	dsi0: dsi@4700000 {
++		compatible = "qcom,apq8064-dsi-ctrl",
++			     "qcom,mdss-dsi-ctrl";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		interrupts = <GIC_SPI 82 IRQ_TYPE_LEVEL_HIGH>;
++		reg = <0x04700000 0x200>;
++		reg-names = "dsi_ctrl";
++
++		clocks = <&mmcc DSI_M_AHB_CLK>,
++			 <&mmcc DSI_S_AHB_CLK>,
++			 <&mmcc AMP_AHB_CLK>,
++			 <&mmcc DSI_CLK>,
++			 <&mmcc DSI1_BYTE_CLK>,
++			 <&mmcc DSI_PIXEL_CLK>,
++			 <&mmcc DSI1_ESC_CLK>;
++		clock-names = "iface", "bus", "core_mmss",
++			      "src", "byte", "pixel", "core";
++
++		assigned-clocks = <&mmcc DSI1_BYTE_SRC>,
++				  <&mmcc DSI1_ESC_SRC>,
++				  <&mmcc DSI_SRC>,
++				  <&mmcc DSI_PIXEL_SRC>;
++		assigned-clock-parents = <&dsi0_phy 0>,
++					 <&dsi0_phy 0>,
++					 <&dsi0_phy 1>,
++					 <&dsi0_phy 1>;
++		syscon-sfpb = <&mmss_sfpb>;
++		phys = <&dsi0_phy>;
++
++		vdda-supply = <&pm8921_l2>;
++		avdd-supply = <&pm8921_l11>;
++		vddio-supply = <&pm8921_lvs7>;
++		status = "okay";
++
++		panel@0 {
++			compatible = "pantech,ef47s-rohm-hd";
++			reg = <0>;
++			vdd-supply = <&pm8921_l8>;
++			vddio-supply = <&pm8921_l23>;
++			reset-gpios = <&pm8921_gpio 42 GPIO_ACTIVE_LOW>;
++			vci-gpios = <&pm8921_gpio 14 GPIO_ACTIVE_HIGH>;
++			backlight-gpios = <&pm8921_gpio 15 GPIO_ACTIVE_HIGH>;
++			pinctrl-0 = <&lcd_default_state>;
++			pinctrl-names = "default";
++
++			port {
++				panel_in: endpoint {
++					remote-endpoint = <&dsi0_out>;
++				};
++			};
++		};
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++				dsi0_in: endpoint {
++					remote-endpoint = <&mdp_dsi1_out>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++				dsi0_out: endpoint {
++					remote-endpoint = <&panel_in>;
++					data-lanes = <0 1 2 3>;
++				};
++			};
++		};
++	};
++
++	mdp: display-controller@5100000 {
++		compatible = "qcom,mdp4";
++		reg = <0x05100000 0xf0000>;
++		interrupts = <GIC_SPI 75 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&mmcc MDP_CLK>,
++			 <&mmcc MDP_AHB_CLK>,
++			 <&mmcc MDP_AXI_CLK>,
++			 <&mmcc MDP_LUT_CLK>,
++			 <&mmcc HDMI_TV_CLK>,
++			 <&mmcc MDP_TV_CLK>,
++			 <&mmcc LVDS_CLK>,
++			 <&rpmcc RPM_PXO_CLK>;
++		clock-names = "core_clk",
++			      "iface_clk",
++			      "bus_clk",
++			      "lut_clk",
++			      "hdmi_clk",
++			      "tv_clk",
++			      "lcdc_clk",
++			      "pxo";
++		#clock-cells = <0>;
++		iommus = <&mdp_port0 0>,
++			 <&mdp_port0 2>,
++			 <&mdp_port1 0>,
++			 <&mdp_port1 2>;
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@1 {
++				reg = <1>;
++				mdp_dsi1_out: endpoint {
++					remote-endpoint = <&dsi0_in>;
++				};
++			};
++		};
++	};
 +};
 \ No newline at end of file
