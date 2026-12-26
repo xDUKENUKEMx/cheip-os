@@ -1,0 +1,144 @@
+name: Build Stage 1 Initramfs Fast (Pantech IM-A830S / pantech-ef47s)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-initramfs-pantech-ef47s.yml"
+
+jobs:
+  build-initramfs:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Build Alpine armv7 bring-up initramfs (waits for USB UDC + prints status)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cpio gzip curl tar
+
+          mkdir -p initramfs/{bin,sbin,etc,proc,sys,dev,tmp,tmp/www,usr/bin,usr/sbin}
+
+          INDEX_URL="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/APKINDEX.tar.gz"
+          curl -fsSL "$INDEX_URL" -o APKINDEX.tar.gz
+          tar -xzf APKINDEX.tar.gz APKINDEX
+          BB_VER=$(awk '/^P:busybox-static$/{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/busybox-static-${BB_VER}.apk" -o bb.apk
+          tar -xzf bb.apk -C initramfs bin/busybox.static 2>/dev/null || tar -xzf bb.apk -C initramfs
+          mv initramfs/bin/busybox.static initramfs/bin/busybox
+          chmod 755 initramfs/bin/busybox
+          for cmd in sh ash mount umount mkdir mknod ls cat cp rm ln ps sleep dmesg uname ip ifconfig udhcpd telnetd httpd grep awk sed head tail poweroff reboot sync clear; do
+            ln -sf busybox "initramfs/bin/$cmd"
+          done
+
+          cat > initramfs/etc/udhcpd.conf <<'EOF'
+          start 172.16.42.2
+          end 172.16.42.10
+          interface usb0
+          opt subnet 255.255.255.0
+          opt router 172.16.42.1
+          lease_file /tmp/udhcpd.leases
+          EOF
+
+          cat > initramfs/init <<'EOF'
+          #!/bin/sh
+          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          mount -t proc proc /proc
+          mount -t sysfs sysfs /sys
+          mount -t devtmpfs devtmpfs /dev
+          mount -t configfs none /sys/kernel/config 2>/dev/null || true
+
+          # Quiet kernel console noise after early boot so our status stays readable
+          echo 3 > /proc/sys/kernel/printk 2>/dev/null || true
+
+          [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
+
+          # Wait up to 10s for USB UDC (ci_hdrc deferred probe)
+          UDC=""
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+            [ -n "$UDC" ] && break
+            sleep 0.5
+          done
+
+          USB_STATUS="NO_UDC"
+          if [ -n "$UDC" ]; then
+            G=/sys/kernel/config/usb_gadget/g1
+            mkdir -p "$G"
+            echo 0x18d1 > "$G/idVendor"
+            echo 0xd001 > "$G/idProduct"
+            echo 0x0200 > "$G/bcdUSB"
+            echo 0x0100 > "$G/bcdDevice"
+            mkdir -p "$G/strings/0x409"
+            echo "ef47s-001" > "$G/strings/0x409/serialnumber"
+            echo "Pantech" > "$G/strings/0x409/manufacturer"
+            echo "Sky Vega Racer 2 (Cheip OS)" > "$G/strings/0x409/product"
+
+            mkdir -p "$G/configs/c.1/strings/0x409"
+            echo "RNDIS" > "$G/configs/c.1/strings/0x409/configuration"
+            echo 250 > "$G/configs/c.1/MaxPower"
+
+            mkdir -p "$G/functions/rndis.usb0"
+            echo "RNDIS" > "$G/functions/rndis.usb0/os_desc/interface.rndis/compatible_id"
+            echo "5162001" > "$G/functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id"
+            ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/"
+
+            echo 1 > "$G/os_desc/use"
+            echo 0xcd > "$G/os_desc/b_vendor_code"
+            echo "MSFT100" > "$G/os_desc/qw_sign"
+            ln -s "$G/configs/c.1" "$G/os_desc/"
+
+            if echo "$UDC" > "$G/UDC" 2>/tmp/udc.err; then
+              sleep 1
+              ip link set usb0 up 2>/dev/null || ifconfig usb0 up 2>/dev/null || true
+              ip addr add 172.16.42.1/24 dev usb0 2>/dev/null || ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up 2>/dev/null || true
+              touch /tmp/udhcpd.leases
+              udhcpd /etc/udhcpd.conf &
+              telnetd -l /bin/sh -b 172.16.42.1:23 &
+              dmesg > /tmp/www/dmesg.txt
+              httpd -p 172.16.42.1:80 -h /tmp/www &
+              USB_STATUS="UP (172.16.42.1)"
+            else
+              USB_STATUS="BIND_ERR: $(cat /tmp/udc.err)"
+            fi
+          fi
+
+          clear
+          echo "=== Cheip OS Stage 1 (pantech-ef47s) ==="
+          echo "Kernel: $(uname -r)"
+          echo "MMC:    $(ls /dev/mmcblk0* 2>/dev/null | wc -l) nodes"
+          echo "UDC:    ${UDC:-NONE}"
+          echo "USB:    ${USB_STATUS}"
+          echo ""
+          echo "--- USB dmesg lines ---"
+          dmesg | grep -iE "usb|ci_hdrc|ulpi|phy|gadget|rndis|12500000" | tail -n 12
+          echo ""
+          echo "--- Deferred / failed probes ---"
+          cat /sys/kernel/debug/devices_deferred 2>/dev/null | head -n 6
+          echo "=== Ready ==="
+
+          (
+            while true; do
+              dmesg > /tmp/www/dmesg.txt
+              sleep 3
+            done
+          ) &
+
+          while true; do
+            /bin/sh
+            sleep 1
+          done
+          EOF
+          chmod 755 initramfs/init
+
+          mkdir -p out
+          (cd initramfs && find . | cpio -H newc -o | gzip -9) > out/initramfs.cpio.gz
+          (cd out && sha256sum initramfs.cpio.gz > initramfs.sha256)
+          ls -lh out/
+
+      - name: Upload initramfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: initramfs-pantech-ef47s
+          path: |
+            out/initramfs.cpio.gz
+            out/initramfs.sha256
+          if-no-files-found: error
