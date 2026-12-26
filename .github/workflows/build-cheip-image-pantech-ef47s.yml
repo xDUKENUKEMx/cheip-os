@@ -219,6 +219,7 @@ jobs:
           mkdir -p out
           cp -L "$EXP/$DEV.img" "out/cheip-os-$DEV.img"
           [ -e "$EXP/boot.img" ] && cp -L "$EXP/boot.img" "out/cheip-os-$DEV-boot.img" || true
+          [ -e "$EXP/vmlinuz" ] && cp -L "$EXP/vmlinuz" "out/cheip-os-$DEV-vmlinuz" || true
 
           cd out
           xz -T0 -6 -c "cheip-os-$DEV.img" > "cheip-os-$DEV.img.xz"
@@ -234,5 +235,6 @@ jobs:
           path: |
             out/cheip-os-pantech-ef47s.img.xz
             out/cheip-os-pantech-ef47s-boot.img
+            out/cheip-os-pantech-ef47s-vmlinuz
             out/SHA256SUMS.txt
           if-no-files-found: error

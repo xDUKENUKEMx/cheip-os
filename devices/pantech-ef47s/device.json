@@ -31,5 +31,5 @@
     "flashlight"
   ],
   "install": "emmc",
-  "notes": "MSM8960 v3.1 (Snapdragon S4 Plus, 2x Krait up to 1.51 GHz, 32-bit armv7), 1 GB RAM, 16 GB eMMC, Adreno 225, 720x1280 ROHM MIPI DSI LCD, Atmel maXTouch touchscreen, PM8921 charger, WCN3660 (RIVA) Wi-Fi + Bluetooth 4.0, WCD9310 (Tabla 2.x) audio over SLIMbus. lk2nd-msm8960 sits in the boot partition; the Cheip OS rootfs image goes to userdata. Stock modem and system partitions are mounted read-only at runtime to supply on-device firmware (RIVA wcnss, WCN3660 NV, Adreno 225 microcode) without shipping vendor blobs in git."
+  "notes": "MSM8960 v3.1 (Snapdragon S4 Plus, 2x Krait up to 1.51 GHz, 32-bit armv7), 1 GB RAM, 16 GB eMMC, Adreno 225, 720x1280 ROHM MIPI DSI LCD, Atmel maXTouch touchscreen, PM8921 charger, WCN3660 (RIVA) Wi-Fi + Bluetooth 4.0, WCD9310 (Tabla 2.x) audio over SLIMbus. Uses linuxkms-skia-software because Mesa freedreno a2xx does not support Skia OpenGL/FemtoVG shaders, and gates PM8921 GPIO16 for glitch-free backlight sleep/wake. lk2nd-msm8960 sits in boot; Cheip OS image goes to userdata; stock modem and system are mounted read-only at runtime for on-device firmware (no vendor blobs in git)."
 }

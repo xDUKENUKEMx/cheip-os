@@ -1,7 +1,7 @@
 # Device fixes for Cheip OS on Pantech Sky Vega Racer 2 (IM-A830S / pantech-ef47s)
 pkgname=cheip-device-pantech-ef47s
 pkgver=0.1
-pkgrel=0
+pkgrel=1
 pkgdesc="Cheip OS: Pantech Sky Vega Racer 2 (pantech-ef47s) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -29,6 +29,8 @@ package() {
 	install -Dm755 "$srcdir"/ef47s-cpufreq.start "$pkgdir"/etc/local.d/ef47s-cpufreq.start
 	install -Dm755 "$srcdir"/ef47s-jack-watch "$pkgdir"/usr/bin/ef47s-jack-watch
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	mkdir -p "$pkgdir"/etc/runlevels/default
+	ln -sf /etc/init.d/ef47s-firmware "$pkgdir"/etc/runlevels/default/ef47s-firmware
 }
 
 sha512sums="SKIP"

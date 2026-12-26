@@ -9,8 +9,8 @@ touch /var/lib/cheip/bootfix-rebooted
 if [ ! -s /var/lib/cheip/devname ]; then
 	printf 'Pantech Sky Vega Racer 2\n' > /var/lib/cheip/devname
 fi
-if [ -x /sbin/rc-update ]; then
-	rc-update add ef47s-firmware boot 2>/dev/null || true
+if command -v rc-update >/dev/null 2>&1; then
+	rc-update add ef47s-firmware default 2>/dev/null || true
 	rc-update add local default 2>/dev/null || true
 fi
 exit 0
