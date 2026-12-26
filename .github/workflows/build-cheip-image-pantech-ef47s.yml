@@ -2,6 +2,14 @@ name: Build Full Cheip OS Image (Pantech IM-A830S / pantech-ef47s)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [pantech-ef47s-lk2nd]
+    paths:
+      - 'devices/pantech-ef47s/device.json'
+      - 'devices/pantech-ef47s/pkg/**'
+      - 'devices/pantech-ef47s/device-pantech-ef47s/**'
+      - 'devices/pantech-ef47s/kernel/APKBUILD'
+      - '.github/workflows/build-cheip-image-pantech-ef47s.yml'
 
 permissions:
   contents: read
