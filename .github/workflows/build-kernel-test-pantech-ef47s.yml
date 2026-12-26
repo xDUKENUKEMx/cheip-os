@@ -112,6 +112,17 @@ jobs:
           # Fix root ownership from CI runner UID so Dropbear accepts pubkey auth
           chown -R 0:0 /root /etc/dropbear 2>/dev/null || true
 
+          echo 3 > /proc/sys/kernel/printk 2>/dev/null || true
+          [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
+
+          # Wait up to 15s for USB UDC and eMMC partitions (deferred probes)
+          UDC=""
+          for i in $(seq 1 30); do
+            [ -z "$UDC" ] && UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+            [ -n "$UDC" ] && [ -b /dev/mmcblk0p13 ] && break
+            sleep 0.5
+          done
+
           # Mount stock modem & system partitions READ-ONLY to expose on-device firmware (no blobs in git)
           mkdir -p /mnt/modem /mnt/system /lib/firmware/wlan/prima
           mount -o ro /dev/mmcblk0p1 /mnt/modem 2>/dev/null || true
@@ -124,17 +135,6 @@ jobs:
           fi
           for r in /sys/class/remoteproc/remoteproc*; do
             [ -f "$r/state" ] && [ "$(cat "$r/state" 2>/dev/null)" = "offline" ] && echo start > "$r/state" 2>/dev/null &
-          done
-
-          echo 3 > /proc/sys/kernel/printk 2>/dev/null || true
-          [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
-
-          # Wait up to 15s for USB UDC (ci_hdrc deferred probe)
-          UDC=""
-          for i in $(seq 1 30); do
-            UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
-            [ -n "$UDC" ] && break
-            sleep 0.5
           done
 
           USB_STATUS="NO_UDC"

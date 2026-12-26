@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,475 @@
+@@ -0,0 +1,482 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -185,6 +185,13 @@ index 0000000..3b27b26
 +		vddpa-supply = <&pm8921_l10>;
 +		vddrfa-supply = <&pm8921_s2>;
 +		vddxo-supply = <&pm8921_l4>;
++	};
++
++	smd-edge {
++		wcnss {
++			qcom,smd-channels = "APPS_RIVA_CTRL";
++			qcom,legacy-riva;
++		};
 +	};
 +};
 +
