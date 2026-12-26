@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,722 @@
+@@ -0,0 +1,830 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -103,6 +103,16 @@ index 0000000..3b27b26
 +		assigned-clock-rates = <27000000>;
 +		status = "okay";
 +	};
++
++	sound {
++		compatible = "qcom,apq8064-tabla-snd-card";
++		model = "pantech-ef47s-tabla";
++		codec = <&tabla_codec>;
++		speaker-en-gpios = <&pm8921_gpio 18 GPIO_ACTIVE_HIGH>;
++		hp-det-gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&spk_en_state>, <&hp_det_state>;
++	};
 +};
 +
 +&gsbi3 {
@@ -183,6 +193,26 @@ index 0000000..3b27b26
 +		drive-push-pull;
 +		power-source = <PM8921_GPIO_S4>;
 +		qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
++	};
++
++	cdc_reset_state: cdc-reset-state {
++		pins = "gpio34";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_MED>;
++		drive-push-pull;
++		bias-disable;
++		output-low;
++	};
++
++	spk_en_state: spk-en-state {
++		pins = "gpio18";
++		function = PMIC_GPIO_FUNC_NORMAL;
++		power-source = <PM8921_GPIO_S4>;
++		qcom,drive-strength = <PMIC_GPIO_STRENGTH_MED>;
++		drive-push-pull;
++		bias-disable;
++		output-low;
 +	};
 +};
 +
@@ -513,6 +543,27 @@ index 0000000..3b27b26
 +			bias-pull-up;
 +		};
 +	};
++
++	cdc_mclk_state: cdc-mclk-state {
++		pins = "gpio59";
++		function = "codec_spkr_i2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	slimbus_default_state: slimbus-default-state {
++		pins = "gpio60", "gpio61";
++		function = "slimbus1";
++		drive-strength = <8>;
++		bias-bus-hold;
++	};
++
++	hp_det_state: hp-det-state {
++		pins = "gpio35";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
 +};
 +
 +&usb_hs1_phy {
@@ -735,6 +786,63 @@ index 0000000..3b27b26
 +					remote-endpoint = <&dsi0_in>;
 +				};
 +			};
++		};
++	};
++
++	slimbam: dma-controller@28084000 {
++		compatible = "qcom,bam-v1.3.0";
++		reg = <0x28084000 0x2000>;
++		interrupts = <GIC_SPI 34 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&lcc SPS_SLIMBUS_CLK>;
++		clock-names = "bam_clk";
++		assigned-clocks = <&lcc SLIMBUS_SRC>;
++		assigned-clock-rates = <24576000>;
++		#dma-cells = <1>;
++		qcom,ee = <1>;
++		qcom,ee-vmid = <1>;
++		qcom,ee-pipe-mask = <0x3f000007>;
++		status = "okay";
++	};
++
++	slimbus: slim@28080000 {
++		compatible = "qcom,apq8064-slim", "qcom,slim";
++		reg = <0x28080000 0x2000>, <0x0080207c 4>;
++		reg-names = "ctrl", "slew";
++		interrupts = <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&lcc SLIMBUS_SRC>, <&lcc AUDIO_SLIMBUS_CLK>;
++		clock-names = "iface", "core";
++		dmas = <&slimbam 24>, <&slimbam 25>;
++		dma-names = "tx0", "tx1";
++		pinctrl-names = "default";
++		pinctrl-0 = <&slimbus_default_state>;
++		#address-cells = <2>;
++		#size-cells = <0>;
++		status = "okay";
++
++		tabla_ifd: codec@0,0 {
++			compatible = "slim217,60";
++			reg = <0 0>;
++		};
++
++		tabla_codec: codec@1,0 {
++			compatible = "slim217,60";
++			reg = <1 0>;
++
++			clocks = <&lcc CODEC_I2S_SPKR_OSR_CLK>;
++			clock-names = "mclk";
++			pinctrl-names = "default";
++			pinctrl-0 = <&cdc_mclk_state>, <&cdc_reset_state>;
++
++			reset-gpios = <&pm8921_gpio 34 GPIO_ACTIVE_LOW>;
++			slim-ifc-dev = <&tabla_ifd>;
++			#sound-dai-cells = <0>;
++
++			cdc-vdd-cp-supply = <&pm8921_s4>;
++			cdc-vdda-rx-supply = <&pm8921_s4>;
++			cdc-vdda-tx-supply = <&pm8921_s4>;
++			vddio-cdc-supply = <&pm8921_s4>;
++			vddd-cdc-d-supply = <&pm8921_l25>;
++			cdc-vdda-a-1p2v-supply = <&pm8921_l25>;
 +		};
 +	};
 +};
