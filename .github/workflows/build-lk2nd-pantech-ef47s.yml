@@ -1,0 +1,67 @@
+name: Build lk2nd (Pantech IM-A830S / pantech-ef47s)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dtb_hint:
+        description: "Device tree name hint (without .dtb)"
+        required: false
+        default: "qcom-msm8960-pantech-ef47s"
+      lk2nd_ref:
+        description: "lk2nd branch, tag, or commit to build"
+        required: false
+        default: "main"
+  push:
+    paths:
+      - ".github/workflows/build-lk2nd-pantech-ef47s.yml"
+      - "lk/cheip-sd.patch"
+      - "devices/pantech-ef47s/**"
+
+jobs:
+  build-lk2nd:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install ARM toolchain and dtc
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-arm-none-eabi device-tree-compiler
+
+      - name: Clone lk2nd and apply Cheip OS patch
+        env:
+          LK2ND_REF: ${{ github.event.inputs.lk2nd_ref || 'main' }}
+        run: |
+          git clone --depth 1 --branch "$LK2ND_REF" https://github.com/msm8916-mainline/lk2nd.git lk2nd-src
+          if [ -f lk/cheip-sd.patch ]; then
+            PATCH_FILE="$PWD/lk/cheip-sd.patch"
+          else
+            curl -fsSL -o cheip-sd.patch https://raw.githubusercontent.com/cheipstudio-cmyk/cheip-os/main/lk/cheip-sd.patch
+            PATCH_FILE="$PWD/cheip-sd.patch"
+          fi
+          git -C lk2nd-src apply "$PATCH_FILE"
+
+      - name: Build lk2nd-msm8960 for pantech-ef47s
+        env:
+          DTB_HINT: ${{ github.event.inputs.dtb_hint || 'qcom-msm8960-pantech-ef47s' }}
+        run: |
+          make -C lk2nd-src -j"$(nproc)" \
+            TOOLCHAIN_PREFIX=arm-none-eabi- \
+            LK2ND_DTB_HINT="$DTB_HINT" \
+            LK2ND_RAMOOPS_DEFAULT="always" \
+            lk2nd-msm8960
+
+          mkdir -p out
+          cp lk2nd-src/build-lk2nd-msm8960/lk2nd.img out/lk2nd-pantech-ef47s.img
+          (cd out && sha256sum lk2nd-pantech-ef47s.img > lk2nd-pantech-ef47s.img.sha256)
+          ls -lh out/
+
+      - name: Upload lk2nd image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lk2nd-pantech-ef47s
+          path: |
+            out/lk2nd-pantech-ef47s.img
+            out/lk2nd-pantech-ef47s.img.sha256
+          if-no-files-found: error
