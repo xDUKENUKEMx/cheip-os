@@ -111,20 +111,31 @@ jobs:
 
           sh "devices/$DEV/build/prepare-aports.sh" "$APORTS" "$PWD"
 
-          # Pre-fetch kernel source tarball into pmbootstrap distfiles cache
-          KCOMMIT="3faa6e7228a2cece06236a16a1999141c1df809a"
-          KTAR="$WORK/cache_distfiles/${KCOMMIT}.tar.gz"
-          sudo mkdir -p "$WORK/cache_distfiles"
-          if [ ! -s "$KTAR" ]; then
-            curl -fsSL -o "/tmp/${KCOMMIT}.tar.gz" \
-              "https://github.com/apq8064-mainline/linux/archive/${KCOMMIT}.tar.gz"
-            sudo install -m 644 "/tmp/${KCOMMIT}.tar.gz" "$KTAR"
-          fi
-
           pmbootstrap config device "$DEV"
           pmbootstrap config ui cheip
 
-          for pk in linux-postmarketos-qcom-apq8064 device-pantech-ef47s cheip-shell postmarketos-ui-cheip cheip-device-pantech-ef47s; do
+          # Only fetch kernel tarball + checksum kernel APKBUILD if cached kernel APK is absent
+          if [ -d "$HOME/ef47s-kpkg" ] && ls "$HOME/ef47s-kpkg"/linux-postmarketos-qcom-apq8064-*.apk >/dev/null 2>&1; then
+            echo "Cached kernel APK present; skipping kernel tarball fetch."
+            CHECKSUM_PKGS="device-pantech-ef47s cheip-shell postmarketos-ui-cheip cheip-device-pantech-ef47s"
+          else
+            KCOMMIT="3faa6e7228a2cece06236a16a1999141c1df809a"
+            KTAR="$WORK/cache_distfiles/${KCOMMIT}.tar.gz"
+            sudo mkdir -p "$WORK/cache_distfiles"
+            if [ ! -s "$KTAR" ]; then
+              curl -fsSL --retry 3 -o "/tmp/${KCOMMIT}.tar.gz" \
+                "https://github.com/apq8064-mainline/linux/archive/${KCOMMIT}.tar.gz" || {
+                rm -rf /tmp/ksrc.git && git init -q --bare /tmp/ksrc.git
+                git -C /tmp/ksrc.git fetch -q --depth 1 https://github.com/apq8064-mainline/linux.git "$KCOMMIT"
+                git -C /tmp/ksrc.git archive --format=tar --prefix="linux-${KCOMMIT}/" FETCH_HEAD | gzip -cn > "/tmp/${KCOMMIT}.tar.gz"
+                rm -rf /tmp/ksrc.git
+              }
+              sudo install -m 644 "/tmp/${KCOMMIT}.tar.gz" "$KTAR"
+            fi
+            CHECKSUM_PKGS="linux-postmarketos-qcom-apq8064 device-pantech-ef47s cheip-shell postmarketos-ui-cheip cheip-device-pantech-ef47s"
+          fi
+
+          for pk in $CHECKSUM_PKGS; do
             pmbootstrap checksum "$pk" || { echo "::error::checksum failed for $pk"; tail -n 80 "$WORK/log.txt"; exit 1; }
           done
 
