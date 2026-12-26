@@ -100,8 +100,9 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p "$APORTS/cheip"
           cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
-          # Avoid Alpine edge python3 3.14->3.15 transition breakage in optional yt-dlp
+          # Avoid Alpine edge python3 3.14->3.15 transition breakage in optional yt-dlp and waydroid
           sed -i 's/\byt-dlp\b//g' "$APORTS/cheip/cheip-shell/APKBUILD"
+          sed -i 's/\bwaydroid\b//g' "$APORTS/cheip/postmarketos-ui-cheip/APKBUILD"
           git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
           cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
 
