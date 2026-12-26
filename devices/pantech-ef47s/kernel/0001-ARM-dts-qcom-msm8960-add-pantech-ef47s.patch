@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,448 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -73,6 +73,40 @@ index 0000000..3b27b26
 +			reg = <0xbf200000 0x00e00000>;
 +			no-map;
 +		};
++	};
++
++	vreg_touch: regulator-touch {
++		compatible = "regulator-fixed";
++		regulator-name = "vreg_touch";
++		regulator-min-microvolt = <2850000>;
++		regulator-max-microvolt = <2850000>;
++		gpio = <&tlmm 51 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <20000>;
++		pinctrl-0 = <&touch_power_default>;
++		pinctrl-names = "default";
++	};
++};
++
++&gsbi3 {
++	qcom,mode = <GSBI_PROT_I2C>;
++	status = "okay";
++};
++
++&gsbi3_i2c {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	touchscreen@4a {
++		compatible = "atmel,maxtouch";
++		reg = <0x4a>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <11 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 50 GPIO_ACTIVE_LOW>;
++		vdda-supply = <&vreg_touch>;
++		vdd-supply = <&pm8921_lvs4>;
++		pinctrl-0 = <&touchscreen_default>;
++		pinctrl-names = "default";
 +	};
 +};
 +
@@ -394,6 +428,31 @@ index 0000000..3b27b26
 +&sdcc1 {
 +	vmmc-supply = <&pm8921_l5>;
 +	status = "okay";
++};
++
++&tlmm {
++	touch_power_default: touch-power-default-state {
++		pins = "gpio51";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	touchscreen_default: touchscreen-default-state {
++		irq-pins {
++			pins = "gpio11";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++
++		reset-pins {
++			pins = "gpio50";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++	};
 +};
 +
 +&usb_hs1_phy {

@@ -1,4 +1,4 @@
-name: Build Stage 1 Kernel Test (Pantech IM-A830S / pantech-ef47s)
+name: Build Kernel Test (Pantech IM-A830S / pantech-ef47s)
 
 on:
   workflow_dispatch:
@@ -24,10 +24,10 @@ jobs:
       - name: Fetch apq8064-mainline kernel (s4_staging) and apply pantech-ef47s DTS
         run: |
           COMMIT="3faa6e7228a2cece06236a16a1999141c1df809a"
-          curl -fsSL "https://github.com/apq8064-mainline/linux/archive/${COMMIT}.tar.gz" -o linux.tar.gz
-          tar -xzf linux.tar.gz
-          mv "linux-${COMMIT}" linux-src
-          git -C linux-src init -q
+          git init linux-src
+          git -C linux-src remote add origin https://github.com/apq8064-mainline/linux.git
+          git -C linux-src fetch --depth 1 origin "${COMMIT}"
+          git -C linux-src checkout FETCH_HEAD
           git -C linux-src apply "$PWD/devices/pantech-ef47s/kernel/0001-ARM-dts-qcom-msm8960-add-pantech-ef47s.patch"
 
       - name: Configure and compile zImage + qcom-msm8960-pantech-ef47s.dtb
@@ -39,23 +39,37 @@ jobs:
           make ARCH=arm LLVM=1 -j"$(nproc)" zImage qcom/qcom-msm8960-pantech-ef47s.dtb
           ls -lh arch/arm/boot/zImage arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dtb
 
-      - name: Build minimal Alpine armv7 RAM bring-up initramfs (screen + USB RNDIS)
+      - name: Build Alpine armv7 RAM bring-up initramfs (USB RNDIS + Dropbear SSH)
         run: |
-          mkdir -p initramfs/{bin,sbin,etc,proc,sys,dev,tmp,tmp/www,usr/bin,usr/sbin}
+          mkdir -p initramfs
 
-          # Fetch static ARMv7 BusyBox from Alpine latest-stable
-          INDEX_URL="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/APKINDEX.tar.gz"
-          curl -fsSL "$INDEX_URL" -o APKINDEX.tar.gz
+          # 1. Fetch latest Alpine armv7 minirootfs
+          REL_YAML="https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/armv7/latest-releases.yaml"
+          MINI_FILE=$(curl -fsSL "$REL_YAML" | awk '/file: alpine-minirootfs-/{print $2; exit}')
+          echo "Downloading $MINI_FILE..."
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/armv7/${MINI_FILE}" -o minirootfs.tar.gz
+          tar -xzf minirootfs.tar.gz -C initramfs
+
+          # 2. Fetch Dropbear SSH + dependencies for armv7
+          BASE_APK="https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7"
+          curl -fsSL "${BASE_APK}/APKINDEX.tar.gz" -o APKINDEX.tar.gz
           tar -xzf APKINDEX.tar.gz APKINDEX
-          BB_VER=$(awk '/^P:busybox-static$/{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
-          echo "Downloading busybox-static-${BB_VER}.apk (armv7)..."
-          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/armv7/busybox-static-${BB_VER}.apk" -o bb.apk
-          tar -xzf bb.apk -C initramfs bin/busybox.static 2>/dev/null || tar -xzf bb.apk -C initramfs
-          mv initramfs/bin/busybox.static initramfs/bin/busybox
-          chmod 755 initramfs/bin/busybox
-          for cmd in sh ash mount umount mkdir mknod ls cat cp rm ln ps sleep dmesg uname ip ifconfig udhcpd telnetd httpd grep awk sed head tail poweroff reboot sync clear; do
-            ln -sf busybox "initramfs/bin/$cmd"
+          for pkg in zlib skalibs-libs utmps-libs dropbear; do
+            VER=$(awk -v p="$pkg" '$0=="P:"p{f=1} f && /^V:/{print substr($0,3); exit}' APKINDEX)
+            echo "Extracting ${pkg}-${VER}.apk..."
+            curl -fsSL "${BASE_APK}/${pkg}-${VER}.apk" -o "${pkg}.apk"
+            tar -xzf "${pkg}.apk" -C initramfs --warning=no-unknown-keyword 2>/dev/null || tar -xzf "${pkg}.apk" -C initramfs
           done
+          rm -f initramfs/.PKGINFO initramfs/.SIGN.* initramfs/.pre-* initramfs/.post-*
+
+          mkdir -p initramfs/etc/dropbear initramfs/root/.ssh initramfs/tmp/www initramfs/dev/pts
+          chmod 700 initramfs/root/.ssh
+          echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICRbiP8wWqcZb1Wv4Uo4+0EibcSKedc14bbyjceZ+MSQ ef47s-bringup" > initramfs/root/.ssh/authorized_keys
+          chmod 600 initramfs/root/.ssh/authorized_keys
+
+          # Set root password to 147147 (SHA-512 crypt)
+          HASH=$(python3 -c 'import crypt; print(crypt.crypt("147147", crypt.mksalt(crypt.METHOD_SHA512)))')
+          sed -i "s|^root:[^:]*:|root:${HASH}:|" initramfs/etc/shadow
 
           cat > initramfs/etc/udhcpd.conf <<'EOF'
           start 172.16.42.2
@@ -68,29 +82,36 @@ jobs:
 
           cat > initramfs/init <<'EOF'
           #!/bin/sh
-          export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+          export PATH=/usr/sbin:/usr/bin:/sbin:/bin
           mount -t proc proc /proc
           mount -t sysfs sysfs /sys
           mount -t devtmpfs devtmpfs /dev
+          mkdir -p /dev/pts /dev/shm /run /tmp/www
+          mount -t devpts devpts /dev/pts
           mount -t configfs none /sys/kernel/config 2>/dev/null || true
+          mount -t debugfs none /sys/kernel/debug 2>/dev/null || true
 
+          # Fix root ownership from CI runner UID so Dropbear accepts pubkey auth
+          chown -R 0:0 /root /etc/dropbear 2>/dev/null || true
+
+          echo 3 > /proc/sys/kernel/printk 2>/dev/null || true
           [ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
-          clear
-          echo "=========================================="
-          echo " Cheip OS Bring-Up (Stage 1 RAM Test)"
-          echo " Sky Vega Racer 2 (pantech-ef47s)"
-          echo "=========================================="
-          echo "Kernel: $(uname -a)"
-          echo ""
 
-          # Bring up USB RNDIS gadget via configfs with MS OS descriptors for Windows
-          UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
-          echo "USB UDC: ${UDC:-NONE}"
+          # Wait up to 15s for USB UDC (ci_hdrc deferred probe)
+          UDC=""
+          for i in $(seq 1 30); do
+            UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+            [ -n "$UDC" ] && break
+            sleep 0.5
+          done
+
+          USB_STATUS="NO_UDC"
+          SSH_STATUS="OFF"
           if [ -n "$UDC" ]; then
             G=/sys/kernel/config/usb_gadget/g1
             mkdir -p "$G"
-            echo 0x18d1 > "$G/idVendor"
-            echo 0xd001 > "$G/idProduct"
+            echo 0x1d6b > "$G/idVendor"
+            echo 0x0104 > "$G/idProduct"
             echo 0x0200 > "$G/bcdUSB"
             echo 0x0100 > "$G/bcdDevice"
             mkdir -p "$G/strings/0x409"
@@ -112,37 +133,35 @@ jobs:
             echo "MSFT100" > "$G/os_desc/qw_sign"
             ln -s "$G/configs/c.1" "$G/os_desc/"
 
-            echo "$UDC" > "$G/UDC"
-            sleep 1
-            ip link set usb0 up 2>/dev/null || ifconfig usb0 up 2>/dev/null || true
-            ip addr add 172.16.42.1/24 dev usb0 2>/dev/null || ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up 2>/dev/null || true
-            touch /tmp/udhcpd.leases
-            udhcpd /etc/udhcpd.conf &
-            telnetd -l /bin/sh -b 172.16.42.1:23 &
-            dmesg > /tmp/www/dmesg.txt
-            httpd -p 172.16.42.1:80 -h /tmp/www &
-            echo "USB network: 172.16.42.1 (RNDIS)"
-            echo "Log URL:     http://172.16.42.1/dmesg.txt"
-            echo "Shell:       telnet 172.16.42.1 23"
+            if echo "$UDC" > "$G/UDC" 2>/tmp/udc.err; then
+              sleep 1
+              ip link set lo up 2>/dev/null || true
+              ip link set usb0 up 2>/dev/null || ifconfig usb0 up 2>/dev/null || true
+              ip addr add 172.16.42.1/24 dev usb0 2>/dev/null || ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up 2>/dev/null || true
+              touch /tmp/udhcpd.leases
+              udhcpd /etc/udhcpd.conf &
+              if dropbear -R -p 172.16.42.1:22 2>/tmp/ssh.err; then
+                SSH_STATUS="READY (ssh root@172.16.42.1)"
+              else
+                SSH_STATUS="ERR: $(cat /tmp/ssh.err)"
+              fi
+              USB_STATUS="UP (172.16.42.1)"
+            else
+              USB_STATUS="BIND_ERR: $(cat /tmp/udc.err)"
+            fi
           fi
 
-          echo ""
-          echo "Storage (/dev/mmcblk*):"
-          ls /dev/mmcblk* 2>/dev/null | head -n 8
+          clear
+          echo "=== Cheip OS Bring-Up (pantech-ef47s) ==="
+          echo "Kernel: $(uname -r)"
+          echo "MMC:    $(ls /dev/mmcblk0* 2>/dev/null | wc -l) nodes"
+          echo "UDC:    ${UDC:-NONE}"
+          echo "USB:    ${USB_STATUS}"
+          echo "SSH:    ${SSH_STATUS}"
           echo ""
           echo "Input devices:"
-          grep "^N:" /proc/bus/input/devices 2>/dev/null | head -n 6
-          echo ""
-          echo "USB interface:"
-          ip addr show usb0 2>/dev/null || ifconfig usb0 2>/dev/null || echo "(no usb0)"
-
-          # Periodically refresh dmesg.txt for HTTP download
-          (
-            while true; do
-              dmesg > /tmp/www/dmesg.txt
-              sleep 3
-            done
-          ) &
+          grep "^N:" /proc/bus/input/devices 2>/dev/null
+          echo "=== Ready ==="
 
           while true; do
             /bin/sh
@@ -168,10 +187,10 @@ jobs:
           page_size = 2048
           base = 0x80200000
           kernel_addr = base + 0x00008000
-          ramdisk_addr = base + 0x02000000
+          tags_addr = base + 0x02e00000
+          ramdisk_addr = base + 0x03200000
           second_addr = base + 0x00f00000
-          tags_addr = base + 0x00000100
-          cmdline = b"console=tty0 console=ttyHSL0,115200n8 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused"
+          cmdline = b"console=tty0 console=ttyHSL0,115200n8 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=5"
 
           sha = hashlib.sha1()
           sha.update(kernel); sha.update(struct.pack("<I", len(kernel)))
