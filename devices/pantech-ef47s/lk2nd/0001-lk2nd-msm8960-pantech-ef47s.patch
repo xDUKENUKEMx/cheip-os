@@ -9,7 +9,7 @@ index 4544675..7426c24 100644
 +	pantech-ef47s {
 +		model = "Pantech Sky Vega Racer 2 (IM-A830S)";
 +		compatible = "pantech,ef47s";
-+		lk2nd,match-machtype = <0x1b5f>;
++		lk2nd,match-cmdline = "*lk2nd*";
 +		lk2nd,dtb-files = "qcom-msm8960-pantech-ef47s";
 +		lk2nd,single-key-navigation;
 +
