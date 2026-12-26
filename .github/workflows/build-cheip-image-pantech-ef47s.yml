@@ -163,6 +163,7 @@ jobs:
               sudo cp "/tmp/$base" "$WORK/packages/edge/armv7/$base"
             done
             sudo chown -R 12345:12345 "$WORK/packages/edge/armv7"
+            pmbootstrap chroot -- apk add -q abuild
             pmbootstrap chroot -- su pmos -c 'HOME=/home/pmos abuild-sign /mnt/pmbootstrap/packages/edge/armv7/linux-postmarketos-qcom-apq8064-*.apk'
             pmbootstrap index || { tail -n 100 "$WORK/log.txt"; exit 1; }
           else
