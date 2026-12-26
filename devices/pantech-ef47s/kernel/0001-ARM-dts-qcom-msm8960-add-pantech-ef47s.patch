@@ -106,7 +106,7 @@ index 0000000..3b27b26
 +
 +	sound {
 +		compatible = "qcom,apq8064-tabla-snd-card";
-+		model = "pantech-ef47s-tabla";
++		model = "ef47s-tabla";
 +		codec = <&tabla_codec>;
 +		speaker-en-gpios = <&pm8921_gpio 18 GPIO_ACTIVE_HIGH>;
 +		hp-det-gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
@@ -716,9 +716,9 @@ index 0000000..3b27b26
 +			reg = <0>;
 +			vdd-supply = <&pm8921_l8>;
 +			vddio-supply = <&pm8921_l23>;
-+			reset-gpios = <&pm8921_gpio 42 GPIO_ACTIVE_LOW>;
-+			vci-gpios = <&pm8921_gpio 14 GPIO_ACTIVE_HIGH>;
-+			backlight-gpios = <&pm8921_gpio 15 GPIO_ACTIVE_HIGH>;
++			reset-gpios = <&pm8921_gpio 43 GPIO_ACTIVE_LOW>;
++			vci-gpios = <&pm8921_gpio 15 GPIO_ACTIVE_HIGH>;
++			backlight-gpios = <&pm8921_gpio 16 GPIO_ACTIVE_HIGH>;
 +			pinctrl-0 = <&lcd_default_state>;
 +			pinctrl-names = "default";
 +

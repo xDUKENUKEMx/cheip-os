@@ -48,7 +48,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-pantech-rohm-hd.c
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,304 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Pantech Sky Vega Racer 2 (EF47S) ROHM 720x1280 MIPI DSI video-mode panel
@@ -280,6 +280,8 @@ index 0000000..1111111
 +	dsi->lanes = 4;
 +	dsi->format = MIPI_DSI_FMT_RGB888;
 +	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_HSE |
++			  MIPI_DSI_MODE_VIDEO_NO_HFP |
++			  MIPI_DSI_MODE_VIDEO_NO_HSA |
 +			  MIPI_DSI_CLOCK_NON_CONTINUOUS;
 +
 +	ctx = devm_drm_panel_alloc(dev, __typeof(*ctx), base,
