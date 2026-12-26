@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,721 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -27,6 +27,7 @@ index 0000000..3b27b26
 +#include <dt-bindings/input/input.h>
 +#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 +#include <dt-bindings/reset/qcom,gcc-msm8960.h>
++#include <dt-bindings/reset/qcom,mmcc-msm8960.h>
 +
 +#include "qcom-msm8960.dtsi"
 +#include "pm8921.dtsi"
@@ -86,6 +87,20 @@ index 0000000..3b27b26
 +		startup-delay-us = <20000>;
 +		pinctrl-0 = <&touch_power_default>;
 +		pinctrl-names = "default";
++	};
++
++	gfx3d_pd: power-controller-gfx3d {
++		compatible = "qcom,apq8064-gfx3d-pd";
++		#power-domain-cells = <0>;
++		qcom,mmcc = <&mmcc>;
++		resets = <&mmcc GFX3D_RESET>,
++			 <&mmcc GFX3D_AHB_RESET>,
++			 <&mmcc GFX3D_AXI_RESET>;
++		clock-names = "core", "iface", "mem";
++		clocks = <&mmcc GFX3D_CLK>,
++			 <&mmcc GFX3D_AHB_CLK>,
++			 <&mmcc GFX3D_AXI_CLK>;
++		status = "okay";
 +	};
 +};
 +
@@ -519,6 +534,50 @@ index 0000000..3b27b26
 +			 <0>,
 +			 <0>,
 +			 <0>;
++	};
++
++	gpu: gpu@4300000 {
++		compatible = "qcom,adreno-225.6", "qcom,adreno";
++		reg = <0x04300000 0x20000>;
++		reg-names = "kgsl_3d0_reg_memory";
++		interrupts = <GIC_SPI 80 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "kgsl_3d0_irq";
++		clock-names = "core", "iface", "mem", "mem_iface";
++		clocks = <&mmcc GFX3D_CLK>,
++			 <&mmcc GFX3D_AHB_CLK>,
++			 <&mmcc GFX3D_AXI_CLK>,
++			 <&mmcc MMSS_IMEM_AHB_CLK>;
++		power-domains = <&gfx3d_pd>;
++		operating-points-v2 = <&gpu_opp_table>;
++		status = "okay";
++
++		gpu_opp_table: opp-table {
++			compatible = "operating-points-v2";
++
++			opp-400000000 {
++				opp-hz = /bits/ 64 <400000000>;
++			};
++
++			opp-320000000 {
++				opp-hz = /bits/ 64 <320000000>;
++			};
++
++			opp-266667000 {
++				opp-hz = /bits/ 64 <266667000>;
++			};
++
++			opp-200000000 {
++				opp-hz = /bits/ 64 <200000000>;
++			};
++
++			opp-128000000 {
++				opp-hz = /bits/ 64 <128000000>;
++			};
++
++			opp-27000000 {
++				opp-hz = /bits/ 64 <27000000>;
++			};
++		};
 +	};
 +
 +	mmss_sfpb: syscon@5700000 {

@@ -133,6 +133,10 @@ jobs:
           if [ -e /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ]; then
             ln -sf /mnt/system/etc/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin /lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
           fi
+          mkdir -p /lib/firmware/qcom
+          for f in /mnt/system/etc/firmware/a225_*.fw; do
+            [ -e "$f" ] && ln -sf "$f" "/lib/firmware/qcom/$(basename "$f")" && ln -sf "$f" "/lib/firmware/$(basename "$f")"
+          done
           for r in /sys/class/remoteproc/remoteproc*; do
             [ -f "$r/state" ] && [ "$(cat "$r/state" 2>/dev/null)" = "offline" ] && echo start > "$r/state" 2>/dev/null &
           done
