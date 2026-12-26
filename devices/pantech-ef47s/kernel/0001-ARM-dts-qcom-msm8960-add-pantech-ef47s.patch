@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,461 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -121,6 +121,19 @@ index 0000000..3b27b26
 +
 +&pm8921 {
 +	interrupts-extended = <&tlmm 104 IRQ_TYPE_LEVEL_LOW>;
++
++	charger@204 {
++		compatible = "qcom,pm8921-charger";
++		reg = <0x204>;
++		io-channels = <&pm8921_xoadc 0x00 0x01>,
++			      <&pm8921_xoadc 0x00 0x0a>,
++			      <&pm8921_xoadc 0x00 0x08>;
++		io-channel-names = "vbat", "usbin", "batt_therm";
++		qcom,max-voltage-microvolt = <4200000>;
++		qcom,resume-voltage-microvolt = <4100000>;
++		qcom,max-bat-current-microamp = <525000>;
++		qcom,max-usb-current-microamp = <500000>;
++	};
 +};
 +
 +&pm8921_gpio {
