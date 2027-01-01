@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,830 @@
+@@ -0,0 +1,864 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -25,6 +25,7 @@ index 0000000..3b27b26
 +#include <dt-bindings/clock/qcom,mmcc-msm8960.h>
 +#include <dt-bindings/gpio/gpio.h>
 +#include <dt-bindings/input/input.h>
++#include <dt-bindings/leds/common.h>
 +#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
 +#include <dt-bindings/reset/qcom,gcc-msm8960.h>
 +#include <dt-bindings/reset/qcom,mmcc-msm8960.h>
@@ -112,6 +113,26 @@ index 0000000..3b27b26
 +		hp-det-gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
 +		pinctrl-names = "default";
 +		pinctrl-0 = <&spk_en_state>, <&hp_det_state>;
++	};
++};
++
++&gsbi1 {
++	qcom,mode = <GSBI_PROT_I2C>;
++	status = "okay";
++};
++
++&gsbi1_i2c {
++	clock-frequency = <384000>;
++	status = "okay";
++
++	tps61050@33 {
++		compatible = "ti,tps61050";
++		reg = <0x33>;
++
++		led {
++			color = <LED_COLOR_ID_WHITE>;
++			function = LED_FUNCTION_TORCH;
++		};
 +	};
 +};
 +
@@ -521,7 +542,20 @@ index 0000000..3b27b26
 +};
 +
 +&tlmm {
-+	touch_power_default: touch-power-default-state {
++	flash-cntl-en-hog {
++		gpio-hog;
++		gpios = <2 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "flash-cntl-en";
++	};
++
++	flash-now-hog {
++		gpio-hog;
++		gpios = <3 GPIO_ACTIVE_HIGH>;
++		output-low;
++		line-name = "flash-now";
++	};
+++	touch_power_default: touch-power-default-state {
 +		pins = "gpio51";
 +		function = "gpio";
 +		drive-strength = <2>;

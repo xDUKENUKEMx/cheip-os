@@ -1,9 +1,8 @@
-# Trigger CI build for wcn36xx API 1.2.2.26 fix
 maintainer="xDUKENUKEMx <xDUKENUKEMx@users.noreply.github.com>"
 _flavor="postmarketos-qcom-apq8064"
 pkgname=linux-postmarketos-qcom-apq8064
 pkgver=7.2
-pkgrel=106
+pkgrel=107
 _commit="3faa6e7228a2cece06236a16a1999141c1df809a"
 pkgdesc="MSM8960/APQ8064 kernel for Pantech Sky Vega Racer 2 (pantech-ef47s)"
 url="https://github.com/apq8064-mainline/linux"
@@ -48,6 +47,7 @@ source="
 	0005-mmc-mmci-do-not-steal-prepped-dma-for-sync-requests.patch
 	0006-slimbus-qcom-ctrl-accept-msm8960-pgd-product-code.patch
 	0007-wifi-wcn36xx-support-legacy-v0-api-1.2.2.26.patch
+	0008-leds-tps6105x-shutdown-when-off.patch
 "
 builddir="$srcdir/linux-$_commit"
 
