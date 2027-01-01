@@ -31,6 +31,7 @@ package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	mkdir -p "$pkgdir"/etc/runlevels/default
 	ln -sf /etc/init.d/ef47s-firmware "$pkgdir"/etc/runlevels/default/ef47s-firmware
+	ln -sf /etc/init.d/bluealsa "$pkgdir"/etc/runlevels/default/bluealsa
 }
 
 sha512sums="SKIP"
