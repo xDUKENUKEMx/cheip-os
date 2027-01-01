@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,865 @@
+@@ -0,0 +1,872 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -542,6 +542,13 @@ index 0000000..3b27b26
 +};
 +
 +&tlmm {
++	cam1-iovdd-en-hog {
++		gpio-hog;
++		gpios = <77 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "cam1-iovdd-en";
++	};
++
 +	flash-cntl-en-hog {
 +		gpio-hog;
 +		gpios = <2 GPIO_ACTIVE_HIGH>;
