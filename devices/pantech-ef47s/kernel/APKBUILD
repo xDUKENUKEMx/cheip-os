@@ -1,3 +1,4 @@
+# Build #108 (TPS61050 flashlight)
 maintainer="xDUKENUKEMx <xDUKENUKEMx@users.noreply.github.com>"
 _flavor="postmarketos-qcom-apq8064"
 pkgname=linux-postmarketos-qcom-apq8064

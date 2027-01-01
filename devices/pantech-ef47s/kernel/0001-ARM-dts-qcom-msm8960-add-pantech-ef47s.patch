@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..3b27b26
 --- /dev/null
 +++ b/arch/arm/boot/dts/qcom/qcom-msm8960-pantech-ef47s.dts
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,865 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Minimal mainline device tree for Pantech Sky Vega Racer 2 (IM-A830S / ef47s)
@@ -555,7 +555,8 @@ index 0000000..3b27b26
 +		output-low;
 +		line-name = "flash-now";
 +	};
-++	touch_power_default: touch-power-default-state {
++
++	touch_power_default: touch-power-default-state {
 +		pins = "gpio51";
 +		function = "gpio";
 +		drive-strength = <2>;
