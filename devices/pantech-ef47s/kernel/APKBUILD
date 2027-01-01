@@ -1,3 +1,4 @@
+# Trigger CI build for wcn36xx API 1.2.2.26 fix
 maintainer="xDUKENUKEMx <xDUKENUKEMx@users.noreply.github.com>"
 _flavor="postmarketos-qcom-apq8064"
 pkgname=linux-postmarketos-qcom-apq8064
