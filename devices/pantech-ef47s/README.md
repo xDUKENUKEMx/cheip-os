@@ -13,13 +13,13 @@ See [`install.json`](install.json) for step-by-step instructions.
 - [`device.json`](device.json), [`install.json`](install.json): device metadata and install guide.
 - [`lk2nd/`](lk2nd): `lk2nd-msm8960` board support patch (keypad, safe `ramoops` at `0x9fd80000`, `pantech,ef47s` detection).
 - [`kernel/`](kernel): `linux-postmarketos-qcom-apq8064` (mainline 7.2 `apq8064-mainline` `s4_staging`) plus 8 patches:
-  - `0001`: `qcom-msm8960-pantech-ef47s.dts` (PM8921, display/MDP4/DSI0/ROHM panel, Adreno 225 GPU + `gfx3d_pd`, Atmel maXTouch, RIVA Wi-Fi/BT, SLIMbus + WCD9310 audio, GSBI1 I2C + TI TPS61050 torch LED + GPIO 2/3/77 hogs)
+  - `0001`: `qcom-msm8960-pantech-ef47s.dts` (PM8921, display/MDP4/DSI0/ROHM panel, Adreno 225 GPU + `gfx3d_pd`, Atmel maXTouch, RIVA Wi-Fi/BT, SLIMbus + WCD9310 audio, GSBI1 I2C + TI TPS61050 flashlight)
   - `0002`: PM8921 SSBI battery charger + XOADC telemetry driver
   - `0003`: Legacy MSM8960 RIVA MDT header + `qcom,legacy-riva` WCNSS control support
   - `0004`: ROHM 720x1280 MIPI DSI video-mode panel + HS-mode DCS backlight driver
   - `0005`: Fix `mmci` DMA race when `mmc_run_bkops` issues synchronous `EXT_CSD` reads
   - `0006`: Accept MSM8960 SLIMbus manager PGD product code (`0x01`) in `qcom-ctrl`
-  - `0007`: Support EF47S's legacy RIVA v0 Wi-Fi firmware (`1.2.2.26`) in `wcn36xx`
-  - `0008`: Enter `MODE_SHUTDOWN` on zero brightness and cap torch at 200 mA (`max_brightness = 5`) in `leds-tps6105x`
+  - `0007`: Support legacy v0 RIVA Wi-Fi firmware `1.2.2.26` in `wcn36xx`
+  - `0008`: Put TPS61050 into shutdown mode at zero brightness and cap torch at 200 mA
 - [`device-pantech-ef47s/`](device-pantech-ef47s): postmarketOS device package (`deviceinfo`, `kernel-cmdline.conf`, `modules-initfs`).
-- [`pkg/`](pkg): `cheip-device-pantech-ef47s` device fixes (read-only firmware mount + RIVA start, ALSA WCD9310 48 kHz dmix + headphone jack watcher, `bluealsa` Bluetooth audio, KMS `shell.env`, backlight keep-on, `ondemand` cpufreq, Wi-Fi NM config).
+- [`pkg/`](pkg): `cheip-device-pantech-ef47s` device fixes (read-only firmware mount + RIVA start, `bluealsa` Bluetooth audio, ALSA WCD9310 48 kHz dmix + headphone jack watcher, KMS GPU `shell.env`, backlight keep-on, `ondemand` cpufreq, Wi-Fi NM config).
