@@ -50,7 +50,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/drivers/power/supply/qcom_pm8921_charger.c
-@@ -0,0 +1,722 @@
+@@ -0,0 +1,761 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Qualcomm PM8921 SSBI Battery Charger driver
@@ -68,12 +68,15 @@ index 0000000..1111111
 +#include <linux/platform_device.h>
 +#include <linux/power_supply.h>
 +#include <linux/property.h>
++#include <linux/reboot.h>
 +#include <linux/regmap.h>
 +
-+/* PM8921 SSBI charger registers */
++/* PM8921 SSBI charger and PON shutdown/reset registers */
 +#define PM8921_PBL_ACCESS2		0x005
 +#define PM8921_SYS_CONFIG_2		0x007
 +#define PM8921_CHG_BUCK_CLOCK_CTRL	0x014
++#define PM8921_PON_CTRL_1		0x01c
++#define PM8921_SLEEP_CTRL		0x10a
 +#define PM8921_CHG_CNTRL		0x204
 +#define PM8921_CHG_IBAT_MAX		0x205
 +#define PM8921_CHG_TEST			0x206
@@ -90,6 +93,10 @@ index 0000000..1111111
 +
 +#define PM8921_ENUM_TIMER_STOP_BIT	BIT(1)
 +#define PM8921_BOOT_DONE_BIT		BIT(6)
++#define PM8921_PON_CTRL_1_PULL_UP_MASK	0xe0
++#define PM8921_PON_CTRL_1_USB_PWR_EN	BIT(4)
++#define PM8921_PON_CTRL_1_WD_EN_MASK	BIT(3)
++#define PM8921_SLEEP_CTRL_SMPL_EN_BIT	BIT(2)
 +#define PM8921_IUSB_MAX_MASK		0x1c
 +#define PM8921_IUSB_MAX_SHIFT		2
 +
@@ -177,6 +184,7 @@ index 0000000..1111111
 +
 +	struct power_supply *batt_psy;
 +	struct power_supply *usb_psy;
++	struct notifier_block reboot_nb;
 +
 +	u32 max_voltage_mv;
 +	u32 resume_voltage_mv;
@@ -687,6 +695,32 @@ index 0000000..1111111
 +	return pm8921_chg_kick_charging(chg);
 +}
 +
++static int pm8921_chg_reboot_notify(struct notifier_block *nb,
++				    unsigned long action, void *data)
++{
++	struct pm8921_chg *chg = container_of(nb, struct pm8921_chg, reboot_nb);
++	bool is_reset = (action == SYS_RESTART);
++
++	/*
++	 * Configure PM8921 PS_HOLD action before msm-poweroff pulls PS_HOLD
++	 * low: clear WD_EN & SMPL on poweroff so the PMIC shuts down instead
++	 * of rebooting, and set them on restart. Keep PULL_UP + USB_PWR_EN set
++	 * so plugging in USB/charger can still power the device back on.
++	 */
++	regmap_update_bits(chg->regmap, PM8921_SLEEP_CTRL,
++			   PM8921_SLEEP_CTRL_SMPL_EN_BIT,
++			   is_reset ? PM8921_SLEEP_CTRL_SMPL_EN_BIT : 0);
++	regmap_update_bits(chg->regmap, PM8921_PON_CTRL_1,
++			   PM8921_PON_CTRL_1_PULL_UP_MASK |
++			   PM8921_PON_CTRL_1_USB_PWR_EN |
++			   PM8921_PON_CTRL_1_WD_EN_MASK,
++			   PM8921_PON_CTRL_1_PULL_UP_MASK |
++			   PM8921_PON_CTRL_1_USB_PWR_EN |
++			   (is_reset ? PM8921_PON_CTRL_1_WD_EN_MASK : 0));
++
++	return NOTIFY_DONE;
++}
++
 +static int pm8921_chg_probe(struct platform_device *pdev)
 +{
 +	struct device *dev = &pdev->dev;
@@ -748,6 +782,11 @@ index 0000000..1111111
 +	chg->batt_psy = devm_power_supply_register(dev, &pm8921_batt_desc, &psy_cfg);
 +	if (IS_ERR(chg->batt_psy))
 +		return dev_err_probe(dev, PTR_ERR(chg->batt_psy), "register batt psy\n");
++
++	chg->reboot_nb.notifier_call = pm8921_chg_reboot_notify;
++	ret = devm_register_reboot_notifier(dev, &chg->reboot_nb);
++	if (ret)
++		dev_warn(dev, "Failed to register PM8921 reboot notifier: %d\n", ret);
 +
 +	dev_info(dev, "PM8921 charger ready (max %u mV, ibat %u mA, iusb %u mA, fsm %d)\n",
 +		 chg->max_voltage_mv, chg->max_bat_current_ma,
