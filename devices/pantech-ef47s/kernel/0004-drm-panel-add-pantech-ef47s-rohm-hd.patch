@@ -48,7 +48,7 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-pantech-rohm-hd.c
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,347 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Pantech Sky Vega Racer 2 (EF47S) ROHM 720x1280 MIPI DSI video-mode panel
@@ -89,6 +89,7 @@ index 0000000..1111111
 +static int rohm_panel_init_sequence(struct rohm_panel *ctx)
 +{
 +	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++	u8 bl_cmd[2] = { 0x51, ctx->cur_bl ? ctx->cur_bl : 0xc8 };
 +
 +	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
 +
@@ -126,7 +127,7 @@ index 0000000..1111111
 +	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
 +
 +	/* Enable DCS backlight & CABC at current brightness level */
-+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x51, ctx->cur_bl ? ctx->cur_bl : 0xc8);
++	mipi_dsi_dcs_write_buffer_multi(&dsi_ctx, bl_cmd, sizeof(bl_cmd));
 +	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x53, 0x24);
 +	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x55, 0x03);
 +	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x55, 0xaa, 0x52, 0x08, 0x10);
